@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Câmera Roxa</title>
+<meta name="claude:search" content="App de câmera com filtro roxo (purple filter). Dá para tirar selfie ou escolher uma foto, ajustar a intensidade e salvar. Visual escuro em tons de roxo.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#140a22;color:#f1e8ff;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:440px;margin:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:1.4rem}
+canvas,img{width:100%;border-radius:20px;background:#2a1745}
+canvas{aspect-ratio:3/4}
+.r{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button,label.b,a.b{background:#8b45e6;color:#fff;border:0;border-radius:99px;padding:12px 18px;font:600 1rem system-ui;cursor:pointer;text-decoration:none}
+input[type=range]{width:100%;accent-color:#b47cff}
+[hidden]{display:none!important}
+p{margin:0;font-size:.9rem;opacity:.8}
+</style>
+</head>
+<body>
+<main>
+<h1>Câmera Roxa 💜</h1>
+<canvas id="c" width="720" height="960"></canvas>
+<p id="msg">Toque em “Abrir câmera” ou escolha uma foto.</p>
+<label>Intensidade<input type="range" id="f" min="0" max="100" value="65"></label>
+<div class="r">
+<button id="open">Abrir câmera</button>
+<button id="flip" hidden>Virar</button>
+<button id="snap">Tirar foto</button>
+<label class="b">Usar foto<input type="file" id="file" accept="image/*" hidden></label>
+</div>
+<div id="out" hidden>
+<img id="shot" alt="Sua foto com filtro roxo">
+<p>Segure o dedo na imagem para salvar, ou use o botão.</p>
+<div class="r" style="margin-top:8px"><a class="b" id="save" download="foto-roxa.jpg">Salvar</a></div>
+</div>
+<p>Feito por Hugo</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d'),v=document.createElement('video');
+v.muted=true;v.playsInline=true;
+let stream=null,photo=null,facing='user',dl=null;
+if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d).catch(()=>{});
+
+function draw(){
+  const s=photo||(stream&&v.videoWidth?v:null);
+  x.globalCompositeOperation='source-over';x.globalAlpha=1;
+  x.fillStyle='#2a1745';x.fillRect(0,0,720,960);
+  if(!s)return;
+  const w=s.videoWidth||s.width,h=s.videoHeight||s.height,k=Math.max(720/w,960/h);
+  x.save();
+  if(!photo&&facing==='user'){x.translate(720,0);x.scale(-1,1)}
+  x.drawImage(s,(720-w*k)/2,(960-h*k)/2,w*k,h*k);
+  x.restore();
+  const i=$('f').value/100;
+  const layer=(mode,color,a)=>{x.globalCompositeOperation=mode;x.globalAlpha=a;x.fillStyle=color;x.fillRect(0,0,720,960)};
+  layer('multiply','#b57bff',i);          // tinge de roxo
+  layer('screen','#3d0a6b',i*.8);         // levanta as sombras
+  layer('soft-light','#ff5fd2',i*.6);     // toque rosado
+}
+(function loop(){if(stream&&!photo)draw();requestAnimationFrame(loop)})();
+draw();
+
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+async function start(){
+  stop();photo=null;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
+    v.srcObject=stream;await v.play();
+    $('flip').hidden=false;$('msg').textContent='Câmera ligada ✨';
+  }catch(e){
+    stop();draw();
+    $('msg').textContent='Câmera indisponível aqui. Toque em “Usar foto”, ou abra o link no navegador e permita a câmera.';
+  }
+}
+$('open').onclick=start;
+$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';start()};
+$('f').oninput=draw;
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const im=new Image();
+  im.onload=()=>{stop();photo=im;$('flip').hidden=true;draw();$('msg').textContent='Ajuste e toque em “Tirar foto”.';URL.revokeObjectURL(im.src)};
+  im.src=URL.createObjectURL(f);
+  e.target.value='';
+};
+$('snap').onclick=()=>{
+  if(!photo&&!(stream&&v.videoWidth)){$('msg').textContent='Abra a câmera ou escolha uma foto primeiro.';return}
+  draw();
+  const u=c.toDataURL('image/jpeg',.92);
+  $('shot').src=$('save').href=u;$('out').hidden=false;
+};
+$('save').onclick=e=>{
+  if(!dl)return;
+  e.preventDefault();
+  c.toBlob(b=>dl.save({filename:'foto-roxa.jpg',data:b}).catch(()=>{}),'image/jpeg',.92);
+};
+</script>
+</body>
+</html>
